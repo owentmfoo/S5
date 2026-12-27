@@ -13,6 +13,7 @@ def test_set_mean_const():
     assert z.mean() == approx(10)
 
 
+@pytest.mark.smoke
 def test_set_mean_linear():
     x = np.linspace(0, 10, 101)
     z = set_mean(x, 10, x, 4)
