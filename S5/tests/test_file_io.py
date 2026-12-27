@@ -1,12 +1,14 @@
 import os
 
 import pandas as pd
+import pytest
 from pandas.testing import assert_frame_equal
 
 import S5.Tecplot as TP
 from S5.HPC.file_io import *
 
 
+@pytest.mark.smoke
 def test_write_vel_int(tmp_path):
     write_vel(70,tmp_path/"TargetVel.dat")
     vel = TP.TecplotData(tmp_path/"TargetVel.dat")
@@ -42,6 +44,7 @@ def test_write_vel_default_name(tmp_path,request):
     assert vel.zone.ni == 2
 
 # TODO: improve
+@pytest.mark.smoke
 def test_history_summary(history_file):
     driving_time, dist, soc, avg_vel, Vstd, SoCMax, SoCMin = read_history(history_file)
     hist = TP.SSHistory(history_file)
@@ -74,14 +77,27 @@ def test_adjust_v(velocity_file):
     assert vel.data['TargetVel(km/h)'].mean() == 50
 
 
+WINDOWS_INPUT = r"""WeatherFile = "..\\Baseline\\Weather.dat"
+TimeStepCar(s) = 1
+RoadFile = "..\\Baseline\\Road.dat"
+"""
+LINUX_INPUT = """WeatherFile = "../Baseline/Weather.dat"
+TimeStepCar(s) = 1
+RoadFile = "../Baseline/Road.dat"
+"""
 
 
+@pytest.mark.smoke
+@pytest.mark.parametrize("convert, original, expected", [
+    pytest.param(win2lin, WINDOWS_INPUT, LINUX_INPUT, id="win2lin"),
+    pytest.param(lin2win, LINUX_INPUT, WINDOWS_INPUT, id="lin2win"),
+])
+def test_convert_paths(tmp_path, convert, original, expected):
+    filepath = tmp_path / "SolarSim.in"
+    filepath.write_text(original)
 
-def test_win2lin(solarsim_in):
-    win2lin(solarsim_in)
-    # the actual formating function is tested in test_Tecplot
+    convert(filepath)
+    assert filepath.read_text() == expected
 
-
-def test_lin2win(solarsim_in):
-    lin2win(solarsim_in)
-    # the actual formating function is tested in test_Tecplot
+    convert(filepath)
+    assert filepath.read_text() == expected
